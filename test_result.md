@@ -209,13 +209,9 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "Image Generation API"
-    - "Image Editing API"
-    - "Gallery Management API"
-    - "Session Management API"
+  current_focus: []
   stuck_tasks: []
-  test_all: true
+  test_all: false
   test_priority: "high_first"
 
 agent_communication:
