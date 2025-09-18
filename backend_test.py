@@ -135,13 +135,7 @@ class BackendTester:
         if not self.test_results["image_generation"]:
             self.log_error("Image generation", "All test prompts failed")
     
-    def create_sample_base64_image(self):
-        """Create a simple base64 encoded image for testing"""
-        # Create a minimal PNG image (1x1 pixel, transparent)
-        png_data = base64.b64decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChAI9jU77zgAAAABJRU5ErkJggg=="
-        )
-        return base64.b64encode(png_data).decode('utf-8')
+
     
     def test_image_editing(self):
         """Test POST /api/edit-image - Edit existing images with text instructions"""
