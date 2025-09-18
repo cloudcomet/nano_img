@@ -141,62 +141,102 @@ class BackendTester:
         """Test POST /api/edit-image - Edit existing images with text instructions"""
         print("\n🔍 Testing Image Editing API...")
         
+        # First, try to get an existing image from the gallery to use for editing
+        sample_image_base64 = None
         try:
-            # Use a sample base64 image for testing
-            sample_image_base64 = self.create_sample_base64_image()
-            
-            edit_prompts = [
-                "Add a rainbow in the background",
-                "Make it more colorful and vibrant",
-                "Add some sparkles and magical effects"
-            ]
-            
-            for i, prompt in enumerate(edit_prompts):
-                try:
-                    print(f"  Testing edit prompt {i+1}: {prompt}")
-                    
-                    payload = {
-                        "prompt": prompt,
-                        "image_base64": sample_image_base64,
-                        "session_id": self.session_id
-                    }
-                    
-                    response = requests.post(
-                        f"{API_BASE_URL}/edit-image",
-                        json=payload,
-                        timeout=60
-                    )
-                    
-                    if response.status_code == 200:
-                        data = response.json()
-                        
-                        # Validate response structure
-                        required_fields = ["success", "message", "images", "session_id"]
-                        if all(field in data for field in required_fields):
-                            if data["success"] and data["images"]:
-                                # Store image IDs for later tests
-                                for img in data["images"]:
-                                    if "id" in img:
-                                        self.generated_image_ids.append(img["id"])
-                                
-                                self.test_results["image_editing"] = True
-                                self.log_success("Image editing", f"Edited image with prompt: {prompt}")
-                                break  # Success with at least one edit
-                            else:
-                                self.log_error("Image editing", f"Edit failed or no images returned: {data.get('message', 'Unknown error')}")
-                        else:
-                            self.log_error("Image editing", f"Invalid response structure: {data}")
-                    else:
-                        self.log_error("Image editing", f"HTTP {response.status_code}: {response.text}")
-                        
-                except Exception as e:
-                    self.log_error("Image editing", f"Edit prompt '{prompt}': {e}")
-                    
-            if not self.test_results["image_editing"]:
-                self.log_error("Image editing", "All edit prompts failed")
-                
+            gallery_response = requests.get(f"{API_BASE_URL}/gallery?limit=1", timeout=30)
+            if gallery_response.status_code == 200:
+                gallery_data = gallery_response.json()
+                if gallery_data.get("success") and gallery_data.get("images"):
+                    sample_image_base64 = gallery_data["images"][0].get("image_base64")
+                    print("  Using existing image from gallery for editing test")
         except Exception as e:
-            self.log_error("Image editing", f"Setup error: {e}")
+            print(f"  Could not fetch existing image: {e}")
+        
+        # If no existing image, generate one specifically for editing
+        if not sample_image_base64:
+            try:
+                print("  Generating new image for editing test...")
+                gen_payload = {
+                    "prompt": "A simple red circle on white background",
+                    "session_id": self.session_id
+                }
+                
+                gen_response = requests.post(
+                    f"{API_BASE_URL}/generate-image",
+                    json=gen_payload,
+                    timeout=60
+                )
+                
+                if gen_response.status_code == 200:
+                    gen_data = gen_response.json()
+                    if gen_data.get("success") and gen_data.get("images"):
+                        sample_image_base64 = gen_data["images"][0].get("image_base64")
+                        print("  Generated new image for editing test")
+                    else:
+                        self.log_error("Image editing", "Could not generate image for editing test")
+                        return
+                else:
+                    self.log_error("Image editing", f"Failed to generate test image: {gen_response.text}")
+                    return
+                    
+            except Exception as e:
+                self.log_error("Image editing", f"Error generating test image: {e}")
+                return
+        
+        if not sample_image_base64:
+            self.log_error("Image editing", "No image available for editing test")
+            return
+            
+        edit_prompts = [
+            "Add a blue border around the image",
+            "Make the background yellow instead of white",
+            "Add some text saying 'EDITED' at the bottom"
+        ]
+        
+        for i, prompt in enumerate(edit_prompts):
+            try:
+                print(f"  Testing edit prompt {i+1}: {prompt}")
+                
+                payload = {
+                    "prompt": prompt,
+                    "image_base64": sample_image_base64,
+                    "session_id": self.session_id
+                }
+                
+                response = requests.post(
+                    f"{API_BASE_URL}/edit-image",
+                    json=payload,
+                    timeout=60
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    
+                    # Validate response structure
+                    required_fields = ["success", "message", "images", "session_id"]
+                    if all(field in data for field in required_fields):
+                        if data["success"] and data["images"]:
+                            # Store image IDs for later tests
+                            for img in data["images"]:
+                                if "id" in img:
+                                    self.generated_image_ids.append(img["id"])
+                            
+                            self.test_results["image_editing"] = True
+                            self.log_success("Image editing", f"Edited image with prompt: {prompt}")
+                            break  # Success with at least one edit
+                        else:
+                            self.log_error("Image editing", f"Edit failed or no images returned: {data.get('message', 'Unknown error')}")
+                    else:
+                        self.log_error("Image editing", f"Invalid response structure: {data}")
+                else:
+                    self.log_error("Image editing", f"HTTP {response.status_code}: {response.text}")
+                    
+            except Exception as e:
+                self.log_error("Image editing", f"Edit prompt '{prompt}': {e}")
+                
+        if not self.test_results["image_editing"]:
+            self.log_error("Image editing", "All edit prompts failed")
     
     def test_gallery_retrieval(self):
         """Test GET /api/gallery - Retrieve generated images gallery"""
